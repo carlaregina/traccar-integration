@@ -1,0 +1,36 @@
+<?xml version='1.0' encoding='UTF-8'?>
+
+<!DOCTYPE properties SYSTEM 'http://java.sun.com/dtd/properties.dtd'>
+
+<properties>
+
+    <!-- Database -->
+    <entry key='database.driver'>org.postgresql.Driver</entry>
+    <entry key='database.url'>jdbc:postgresql://postgres-traccar:5432/traccar</entry>
+    <entry key='database.user'>traccar</entry>
+    <entry key='database.password'>traccar123</entry>
+
+    <!-- Web server -->
+    <entry key='web.port'>8082</entry>
+
+    <!-- Registration (permite criar usuário admin automaticamente) -->
+    <entry key='registration.enable'>true</entry>
+
+    <!-- API Token (opcional) -->
+    <entry key='api.key'>fleet-integration-key</entry>
+
+    <!-- Protocolos habilitados -->
+    <entry key='osmand.port'>5055</entry>
+    <entry key='gt06.port'>5093</entry>
+
+    <!-- Configurações gerais -->
+    <entry key='config.default'>./conf/default.xml</entry>
+
+    <!-- Geocoding (desabilitado para POC) -->
+    <entry key='geocoder.enable'>false</entry>
+
+    <!-- Logs -->
+    <entry key='logger.enable'>true</entry>
+    <entry key='logger.level'>info</entry>
+
+</properties>

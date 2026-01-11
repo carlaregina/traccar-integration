@@ -1,0 +1,136 @@
+services:
+  # ===========================================
+  # Traccar GPS Tracking Server
+  # ===========================================
+  traccar:
+    image: traccar/traccar:latest
+    container_name: traccar
+    restart: unless-stopped
+    ports:
+      - "8082:8082"      # Web UI e API
+      - "5055:5055"      # Protocolo Osmand (GPS apps)
+      - "5093:5093/udp"  # Protocolo GT06
+    volumes:
+      - traccar-data:/opt/traccar/data
+      - ./traccar-config/traccar.xml:/opt/traccar/conf/traccar.xml:ro
+    depends_on:
+      postgres-traccar:
+        condition: service_healthy
+    environment:
+      - JAVA_OPTS=-Xms256m -Xmx512m
+    networks:
+      - fleet-network
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8082/api/server"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  # ===========================================
+  # PostgreSQL para Traccar
+  # ===========================================
+  postgres-traccar:
+    image: postgres:16-alpine
+    container_name: postgres-traccar
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: traccar
+      POSTGRES_USER: traccar
+      POSTGRES_PASSWORD: traccar123
+    volumes:
+      - postgres-traccar-data:/var/lib/postgresql/data
+    networks:
+      - fleet-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U traccar -d traccar"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ===========================================
+  # PostgreSQL para Fleet API
+  # ===========================================
+  postgres-api:
+    image: postgres:16-alpine
+    container_name: postgres-api
+    restart: unless-stopped
+    ports:
+      - "5433:5432"
+    environment:
+      POSTGRES_DB: fleetdb
+      POSTGRES_USER: fleet
+      POSTGRES_PASSWORD: fleet123
+    volumes:
+      - postgres-api-data:/var/lib/postgresql/data
+    networks:
+      - fleet-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fleet -d fleetdb"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ===========================================
+  # Fleet API (nossa aplicação)
+  # ===========================================
+  fleet-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: fleet-api
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      DB_HOST: postgres-api
+      DB_PORT: 5432
+      DB_NAME: fleetdb
+      DB_USER: fleet
+      DB_PASSWORD: fleet123
+      TRACCAR_URL: http://traccar:8082/api
+      TRACCAR_USER: admin
+      TRACCAR_PASSWORD: admin
+    depends_on:
+      postgres-api:
+        condition: service_healthy
+      traccar:
+        condition: service_healthy
+    networks:
+      - fleet-network
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8080/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 90s
+
+  # ===========================================
+  # Redis (opcional, para jobs futuros)
+  # ===========================================
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    networks:
+      - fleet-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+networks:
+  fleet-network:
+    driver: bridge
+
+volumes:
+  traccar-data:
+  postgres-traccar-data:
+  postgres-api-data:
+  redis-data:
